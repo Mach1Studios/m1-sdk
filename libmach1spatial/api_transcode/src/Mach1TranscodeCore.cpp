@@ -286,7 +286,7 @@ bool Mach1TranscodeCore::processConversionPath() {
     // build adjacency lists for forward and backward connections
     std::vector<std::vector<int>> forwardAdjList(maxFormats);
     std::vector<std::vector<int>> backwardAdjList(maxFormats);
-    
+
     // populate adjacency lists (precompute once)
     // CustomPoints only has points when it is this conversion's own input or output, so it can start or end a path
     // but never be a step inside one: an intermediate CustomPoints hop has no points and gives an all-zero matrix

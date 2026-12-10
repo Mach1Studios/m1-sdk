@@ -60,15 +60,24 @@ jobs:
           git clone https://github.com/nlohmann/json.git libmach1spatial/deps/nlohmann || true
           git clone https://github.com/leetal/ios-cmake.git libmach1spatial/cmake/ios-cmake || true
 
-      - name: Run clang-format (dry run to detect style issues)
+      - name: Run clang-format on the lines this PR changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          # Check formatting on source files, skip if no files found
-          files=$(find . -regex '.*\.\(cpp\|c\|h\|hpp\)' -not -path "./libmach1spatial/deps/*" | head -20)
-          if [ -n "$files" ]; then
-            echo "$files" | xargs clang-format --dry-run --Werror
-          else
-            echo "No source files found to format"
-          fi
+          # Same scope and style as the pre-commit hook: libmach1spatial/ in libmach1spatial/.clang-format.
+          # Only changed lines are checked, so older code is left alone until someone edits it.
+          base="$BASE_SHA"
+          git fetch --no-tags --depth=1 origin "$base"
+          out=$(git clang-format --diff --style=file:libmach1spatial/.clang-format --extensions c,h,cpp,hpp "$base" -- libmach1spatial 2>&1) || true
+          case "$out" in
+            "" | "no modified files to format" | "clang-format did not modify any files")
+              echo "Changed lines follow libmach1spatial/.clang-format" ;;
+            *)
+              echo "$out"
+              echo "::error::Changed lines need formatting: git clang-format --style=file:libmach1spatial/.clang-format origin/$BASE_REF"
+              exit 1 ;;
+          esac
 
       - name: Run clang-tidy (analysis-only)
         run: |

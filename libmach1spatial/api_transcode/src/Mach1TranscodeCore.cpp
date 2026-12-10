@@ -288,14 +288,17 @@ bool Mach1TranscodeCore::processConversionPath() {
     std::vector<std::vector<int>> backwardAdjList(maxFormats);
     
     // populate adjacency lists (precompute once)
+    // CustomPoints only has points when it is this conversion's own input or output, so it can start or end a path
+    // but never be a step inside one: an intermediate CustomPoints hop has no points and gives an all-zero matrix
+    // (M1Spatial-8 -> CustomPoints -> M1Spatial-14 was found before the real M1Spatial-8 -> M1Spatial-12 -> M1Spatial-14).
+    const int customPoints = getFormatFromString("CustomPoints");
     for (int i = 0; i < maxFormats; i++) {
         for (int j = 0; j < maxFormats; j++) {
-            bool isCompatible = 
+            bool isCompatible =
                 findMatrix(i, j) >= 0 ||
-                (i == getFormatFromString("CustomPoints") && j == getFormatFromString("CustomPoints")) ||
-                (i == getFormatFromString("CustomPoints") && getPointsSet(j).size() > 0) ||
-                (getPointsSet(i).size() > 0 && j == getFormatFromString("CustomPoints"));
-            
+                (i == customPoints && i == inFmt && getPointsSet(j).size() > 0) ||
+                (j == customPoints && j == outFmt && getPointsSet(i).size() > 0);
+
             if (isCompatible) {
                 forwardAdjList[i].push_back(j);
                 backwardAdjList[j].push_back(i);
@@ -661,7 +664,11 @@ void Mach1TranscodeCore::getMatrixConversion(float *matrix) {
             }
         }
 
-        prevInChans = inChans;
+        // the running product keeps one column per channel of the conversion's input, so only the first hop sets it
+        // (taking each hop's input count dropped columns on paths of 3+ hops, e.g. Top/Bottom on M1Spatial-14 -> M1Spatial-4)
+        if (k == 0) {
+            prevInChans = inChans;
+        }
         prevOutChans = outChans;
         std::memcpy(mPrev, mRes, Mach1TranscodeConstants::MAXCHANS * Mach1TranscodeConstants::MAXCHANS * sizeof(float));
     }

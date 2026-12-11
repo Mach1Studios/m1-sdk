@@ -26,6 +26,7 @@ option(BUILD_WIN_MT              "Build win multithreaded static libraries."    
 #----------------
 
 add_subdirectory(libmach1spatial)
+message(STATUS "Mach1 Spatial SDK version: ${Mach1Spatial_SDK_VERSION}")
 
 #----------------
 # Repo

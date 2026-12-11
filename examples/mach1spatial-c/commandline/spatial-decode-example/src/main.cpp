@@ -25,6 +25,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <Mach1Version.h>
 #include <Mach1Decode.h>
 
 #define DELTA_ANGLE 0.0174533 // equivalent of 1 degrees in radians
@@ -103,6 +104,7 @@ int main(int argc, const char * argv[]) {
     ts.tv_sec =  0;
     ts.tv_nsec = (long)1e7; // 1/100 seconds
 
+    printf("Mach1 Spatial SDK %s (Mach1Decode %s)\n", MACH1SPATIAL_SDK_VERSION, MACH1DECODE_VERSION);
     printf("Setting up\n");
     outputFormat = M1DecodeSpatial_8;
     outputName = "MACH1 SPATIAL";

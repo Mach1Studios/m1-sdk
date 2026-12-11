@@ -128,6 +128,14 @@ v4 maintains **backward compatibility** with v3, so migration is optional but re
 2. **Gradual**: Start using source builds for new features while keeping existing code
 3. **Full Migration**: Transition to template-based APIs and source-based builds
 
+### **Versioning scheme change (4.0 to date-based)**
+From the first date-based release onward, versions use a **date format** `YYYY.MM.DD` (e.g. `2025.03.06`) instead of semantic versions like `4.0`. This applies to the SDK as a whole and to each API (Mach1Decode, Mach1Encode, Mach1DecodePositional, Mach1Transcode) so you can see at a glance when each was last updated.
+
+- **4.0** remains the legacy semantic version for the first source release; the first date-based release maps to a specific date (e.g. `2025.03.06`).
+- **No API or build changes**: Includes, CMake integration (`add_subdirectory(libmach1spatial)`, `target_link_libraries(... M1Decode ...)`), and API surface are unchanged; only the version string format and where it is defined have changed.
+- **Single source of truth**: Update `libmach1spatial/version.cmake` when releasing or when an API is updated. The SDK version is the release date; each API has its own last-change date.
+- **C++ consumers** can `#include <Mach1Version.h>` to read `MACH1SPATIAL_SDK_VERSION`, `MACH1DECODE_VERSION`, etc. at compile time or runtime.
+
 ## Migration to 3.0+
 Version 3 removes some old deprecated variables and focuses on clearer and more concise function/variable terminology; and introduces CI/CD to make it easier in the future for community contributions to this project allowing the codebase to self test and distribute with the goal of becoming easier to maintain over time. Major changes for each API as follows: 
 - All APIs: Use specific vector based `Mach1Spatial-n` formats where `n` is the number of channels in the configuration of that format, typically derived or inspired by from platonic solid shapes.

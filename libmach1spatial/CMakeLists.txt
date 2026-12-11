@@ -14,25 +14,34 @@ message(STATUS "CMAKE_MODULE_PATH='${CMAKE_MODULE_PATH}'")
 
 include(common-defaults)
 
+# Version (single source of truth)
+include(${CMAKE_CURRENT_SOURCE_DIR}/version.cmake)
+
+# Build date for dev/build identification
+string(TIMESTAMP Mach1Spatial_BUILD_DATE "%Y.%m.%d")
+
+# Optional: warn if libmach1spatial has uncommitted changes (version may not reflect source)
+option(M1S_WARN_UNCOMMITTED_VERSION "Warn when building with uncommitted changes in libmach1spatial" ON)
+if(M1S_WARN_UNCOMMITTED_VERSION)
+    find_program(GIT_EXECUTABLE NAMES git QUIET)
+    if(GIT_EXECUTABLE)
+        execute_process(
+            COMMAND ${GIT_EXECUTABLE} status --porcelain -- ${CMAKE_CURRENT_SOURCE_DIR}
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            OUTPUT_VARIABLE GIT_STATUS_OUTPUT
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+        if(GIT_STATUS_OUTPUT)
+            message(WARNING "libmach1spatial has uncommitted changes; version may not reflect source state")
+        endif()
+    endif()
+endif()
+
 option(BUILD_M1DECODE "Build M1Decode target" ON)
 option(BUILD_M1ENCODE "Build M1Encode target" ON)
 option(BUILD_M1DECODEPOSITIONAL "Build M1DecodePositional target (requires M1Decode)" ON)
 option(BUILD_M1TRANSCODE "Build M1Transcode target (requires M1Encode)" ON)
 option(BUILD_MACH1SPATIAL_COMBINED_LIB "Build Mach1Spatial combined target" OFF)
-
-#----------------
-# Version
-#----------------
-
-set(Mach1SpatialLibraries_VERSION_MAJOR 4)
-set(Mach1SpatialLibraries_VERSION_MINOR 0)
-set(Mach1SpatialLibraries_VERSION ${Mach1SpatialLibraries_VERSION_MAJOR}.${Mach1SpatialLibraries_VERSION_MINOR})
-
-# SET API VERSIONS
-set(ENCODE_VERSION              "${Mach1SpatialLibraries_VERSION_MAJOR}.${Mach1SpatialLibraries_VERSION_MINOR}.1.0")
-set(DECODE_VERSION              "${Mach1SpatialLibraries_VERSION_MAJOR}.${Mach1SpatialLibraries_VERSION_MINOR}.1.0")
-set(DECODEPOSITIONAL_VERSION    "${Mach1SpatialLibraries_VERSION_MAJOR}.${Mach1SpatialLibraries_VERSION_MINOR}.0.0")
-set(TRANSCODE_VERSION           "${Mach1SpatialLibraries_VERSION_MAJOR}.${Mach1SpatialLibraries_VERSION_MINOR}.0.0")
 
 #----------------
 # Determine Library Type Based on Platform
@@ -80,7 +89,7 @@ endif()
 # APIs
 #----------------
 
-project(Mach1Spatial VERSION ${Mach1SpatialLibraries_VERSION})
+project(Mach1Spatial VERSION ${Mach1Spatial_SDK_VERSION})
 
 #----------------
 # Common Files
@@ -103,6 +112,20 @@ set(M1_SHARED_SRC_FILES
 # M1 object library for the shared code
 # TODO: Move m1-mathematics here
 add_library(M1Shared OBJECT ${M1_SHARED_SRC_FILES} ${M1_DSP_UTILITIES_SRC_FILES})
+
+# Generate Mach1Version.h from version.cmake (for C++ and examples to read versions)
+string(REPLACE "." "" MACH1SPATIAL_SDK_VERSION_INT "${Mach1Spatial_SDK_VERSION}")
+string(REPLACE "." "" MACH1DECODE_VERSION_INT "${Mach1Decode_VERSION}")
+string(REPLACE "." "" MACH1ENCODE_VERSION_INT "${Mach1Encode_VERSION}")
+string(REPLACE "." "" MACH1DECODEPOSITIONAL_VERSION_INT "${Mach1DecodePositional_VERSION}")
+string(REPLACE "." "" MACH1TRANSCODE_VERSION_INT "${Mach1Transcode_VERSION}")
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/api_common/include)
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/api_common/include/Mach1Version.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/api_common/include/Mach1Version.h
+    @ONLY
+)
+set(MACH1_VERSION_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/api_common/include)
 
 #----------------
 # Mach1 Decode API
@@ -131,8 +154,8 @@ if(BUILD_M1DECODE)
     if(NOT (APPLE AND BUILD_SHARED_LIBS_FOR_UNITY))
         set_target_properties(M1Decode
         PROPERTIES
-            VERSION ${DECODE_VERSION}
-            SOVERSION ${DECODE_VERSION}
+            VERSION ${Mach1Decode_VERSION}
+            SOVERSION ${Mach1Decode_VERSION}
             # Add Windows-specific output naming
             OUTPUT_NAME "Mach1DecodeCAPI"
             RUNTIME_OUTPUT_NAME "Mach1DecodeCAPI"
@@ -140,6 +163,7 @@ if(BUILD_M1DECODE)
     endif()
     
     target_include_directories(M1Decode PUBLIC 
+        ${MACH1_VERSION_INCLUDE_DIR}
         "${CMAKE_CURRENT_SOURCE_DIR}/api_common/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/api_decode/include"
     )
@@ -182,13 +206,13 @@ if(BUILD_M1ENCODE)
     if(NOT (APPLE AND BUILD_SHARED_LIBS_FOR_UNITY))
         set_target_properties(M1Encode
         PROPERTIES
-            VERSION ${ENCODE_VERSION}
-            SOVERSION ${ENCODE_VERSION}
+            VERSION ${Mach1Encode_VERSION}
+            SOVERSION ${Mach1Encode_VERSION}
             OUTPUT_NAME "Mach1EncodeCAPI"
             RUNTIME_OUTPUT_NAME "Mach1EncodeCAPI"
         )
     endif()
-    target_include_directories(M1Encode PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/api_common/include" "${CMAKE_CURRENT_SOURCE_DIR}/api_encode/include")
+    target_include_directories(M1Encode PUBLIC ${MACH1_VERSION_INCLUDE_DIR} "${CMAKE_CURRENT_SOURCE_DIR}/api_common/include" "${CMAKE_CURRENT_SOURCE_DIR}/api_encode/include")
 
     # Supports inline decode functions in M1Encode API
     # (Requires linking decode api)
@@ -264,14 +288,15 @@ if(BUILD_M1DECODEPOSITIONAL)
     if(NOT (APPLE AND BUILD_SHARED_LIBS_FOR_UNITY))
         set_target_properties(M1DecodePositional
         PROPERTIES
-            VERSION ${DECODEPOSITIONAL_VERSION}
-            SOVERSION ${DECODEPOSITIONAL_VERSION}
+            VERSION ${Mach1DecodePositional_VERSION}
+            SOVERSION ${Mach1DecodePositional_VERSION}
             OUTPUT_NAME "Mach1DecodePositionalCAPI"
             RUNTIME_OUTPUT_NAME "Mach1DecodePositionalCAPI"
         )
     endif()
 
     target_include_directories(M1DecodePositional PUBLIC
+        ${MACH1_VERSION_INCLUDE_DIR}
         "${CMAKE_CURRENT_SOURCE_DIR}/api_common/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/api_decodepositional/include"
         ${M1DECODE_API_INCLUDE_PATHS}
@@ -341,14 +366,14 @@ if(BUILD_M1TRANSCODE)
     if(NOT (APPLE AND BUILD_SHARED_LIBS_FOR_UNITY))
         set_target_properties(M1Transcode
         PROPERTIES
-            VERSION ${TRANSCODE_VERSION}
-            SOVERSION ${TRANSCODE_VERSION}
+            VERSION ${Mach1Transcode_VERSION}
+            SOVERSION ${Mach1Transcode_VERSION}
             OUTPUT_NAME "Mach1TranscodeCAPI"
             RUNTIME_OUTPUT_NAME "Mach1TranscodeCAPI"
         )
     endif()
 
-    target_include_directories(M1Transcode PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/api_common/include" "${CMAKE_CURRENT_SOURCE_DIR}/api_transcode/include" "${CMAKE_CURRENT_SOURCE_DIR}/api_transcode/matrices" "${CMAKE_CURRENT_SOURCE_DIR}/api_transcode/src" "${CMAKE_CURRENT_SOURCE_DIR}/deps" "${CMAKE_CURRENT_SOURCE_DIR}/deps/yaml" "${CMAKE_CURRENT_SOURCE_DIR}/deps/pugixml/src")
+    target_include_directories(M1Transcode PUBLIC ${MACH1_VERSION_INCLUDE_DIR} "${CMAKE_CURRENT_SOURCE_DIR}/api_common/include" "${CMAKE_CURRENT_SOURCE_DIR}/api_transcode/include" "${CMAKE_CURRENT_SOURCE_DIR}/api_transcode/matrices" "${CMAKE_CURRENT_SOURCE_DIR}/api_transcode/src" "${CMAKE_CURRENT_SOURCE_DIR}/deps" "${CMAKE_CURRENT_SOURCE_DIR}/deps/yaml" "${CMAKE_CURRENT_SOURCE_DIR}/deps/pugixml/src")
 
     if(WIN32)
         message(STATUS "Building M1Transcode as: ${LIB_TYPE} library")
@@ -381,8 +406,8 @@ if(BUILD_MACH1SPATIAL_COMBINED_LIB)
 
     set_target_properties(${PROJECT_NAME}
     PROPERTIES
-        VERSION ${Mach1SpatialLibraries_VERSION}
-        SOVERSION ${Mach1SpatialLibraries_VERSION}
+        VERSION ${Mach1Spatial_SDK_VERSION}
+        SOVERSION ${Mach1Spatial_SDK_VERSION}
     )
 endif()
 
@@ -406,6 +431,9 @@ endif()
 #----------------
 # INSTALL
 #----------------
+
+# Generated version header (so install includes it when installing the lib)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/api_common/include/Mach1Version.h DESTINATION include)
 
 if(BUILD_UNITY_LIBS) # Bundles typically for Unity
     # Rename the output files to match the old naming (TODO: decide on updating the naming universally)

@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'libmach1spatial/CMakeLists.txt'
+      - 'libmach1spatial/version.cmake'
       - '.github/workflows/update-version-badge.yaml'
   workflow_dispatch: # Allow manual trigger
 
@@ -22,20 +23,22 @@ jobs:
         token: ${{ secrets.GITHUB_TOKEN }}
         fetch-depth: 0
 
-    - name: Extract version from CMakeLists.txt
+    - name: Extract SDK version from version.cmake
       id: get-version
       run: |
-        # Extract major and minor version from CMakeLists.txt
-        MAJOR=$(grep "set(Mach1SpatialLibraries_VERSION_MAJOR" libmach1spatial/CMakeLists.txt | sed 's/.*VERSION_MAJOR \([0-9]*\)).*/\1/')
-        MINOR=$(grep "set(Mach1SpatialLibraries_VERSION_MINOR" libmach1spatial/CMakeLists.txt | sed 's/.*VERSION_MINOR \([0-9]*\)).*/\1/')
-        VERSION="${MAJOR}.${MINOR}"
-        echo "version=${VERSION}" >> $GITHUB_OUTPUT
+        # Read the SDK version from the same source used by CMake.
+        VERSION=$(sed -n 's/^[[:space:]]*set(Mach1Spatial_SDK_VERSION[[:space:]]*"\([0-9.]*\)").*/\1/p' libmach1spatial/version.cmake)
+        if [[ ! "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]]; then
+          echo "::error::Expected Mach1Spatial_SDK_VERSION in YYYY.MM.DD format in libmach1spatial/version.cmake"
+          exit 1
+        fi
+        echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
         echo "Extracted version: ${VERSION}"
 
     - name: Update README badge
       run: |
         # Update the version badge in README.md
-        sed -i "s|libmach1spatial-v[0-9]*\.[0-9]*-blue|libmach1spatial-v${{ steps.get-version.outputs.version }}-blue|g" README.md
+        sed -i -E "s|libmach1spatial-v[0-9]+(\.[0-9]+)+-blue|libmach1spatial-v${{ steps.get-version.outputs.version }}-blue|g" README.md
         echo "Updated README.md badge to version ${{ steps.get-version.outputs.version }}"
 
     - name: Check for changes
@@ -56,4 +59,4 @@ jobs:
         git config --local user.name "GitHub Action"
         git add README.md
         git commit -m "Auto-update version badge to v${{ steps.get-version.outputs.version }}"
-        git push 
+        git push
